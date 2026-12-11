@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小石川 隠れ階段 散策マップ</title>
+<meta name="claude:search" content="文京区小石川の播磨坂と湯立坂のあいだにある階段と、そこを歩いてつなぐ散策ルートを描いた地図。OpenStreetMapの道路と階段のデータから描いた地図を、ドラッグやズームで動かせる。地点ごとにGoogleマップや地理院地図で確かめるリンクがあり、元の説明と実データの食い違いもまとめている。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 散歩好きのための実用地図。落ち着いて、事実は正確に
+   IDEA: 地形図をもとにした手持ちの散策マップ（地点番号、赤いルート線、階段の記号）
+   PICTURE: OSMデータから描いた実際の街区の地図。最初の画面の主役
+   COLOUR and TYPE: 白い紙と淡い灰色の街区、植物園の緑、ルートは朱色。Zen Kaku Gothic New と Noto Sans JP
+   LAYOUT: 見出しと要点の下に大きな地図。横に地点・ルート一覧、狭い画面では縦積み */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121412);--ink:light-dark(#1b1d1b,#ecefe9);--mute:light-dark(#5d625c,#a6ada4);
+--land:light-dark(#f2f1ec,#1d201d);--bld:light-dark(#dedbd2,#2f332e);--green:light-dark(#cfe4bf,#24402a);
+--road:light-dark(#ffffff,#3b403a);--case:light-dark(#c9c6bd,#121412);--major:light-dark(#fbe7a8,#6b5a25);
+--acc:light-dark(#d62d20,#ff6b5c);--acc2:light-dark(#1f5fbf,#7fb0ff);--line:light-dark(#e4e2da,#2c302b);--card:light-dark(#f7f6f2,#1a1d1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:900 clamp(28px,4.2vw,44px)/1.1 "Zen Kaku Gothic New",sans-serif;margin:0 0 10px;text-wrap:balance}
+h2{font:700 21px/1.3 "Zen Kaku Gothic New",sans-serif;margin:0 0 12px}
+.lede{max-width:68ch;margin:0;color:var(--mute)}
+.lede b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;height:clamp(440px,78vh,860px);border-radius:14px;overflow:hidden;background:var(--land);border:1px solid var(--line);touch-action:none;cursor:grab}
+.mapbox.drag{cursor:grabbing}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.ctl button,.focus button{font:700 16px "Noto Sans JP",sans-serif;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px #0002}
+.focus{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.focus button{font-size:14px;padding:0 14px}
+button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.attr{position:absolute;left:8px;bottom:6px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:1px 6px;border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:26px;height:0;vertical-align:middle;margin-right:6px;border-top:5px solid var(--acc)}
+.legend i.d{border-top-style:dashed;border-top-color:var(--acc2)}
+.legend i.s{border-top:6px dotted var(--ink);width:22px}
+.legend i.sh{border-top:7px solid #f2b400}
+.pts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pts li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pts .hd{display:flex;gap:10px;align-items:baseline}
+.badge{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font:700 14px "Noto Sans JP";transform:translateY(4px)}
+.badge.b{background:var(--acc2)}.badge.k{background:#f2b400;color:#1b1d1b}
+.pts h3{margin:0;font:700 16px/1.4 "Noto Sans JP"}
+.pts p{margin:4px 0 6px 38px;font-size:15px;color:var(--mute)}
+.pts .co{margin-left:38px;font-size:13px;white-space:nowrap;color:var(--mute)}
+.lk{margin-left:38px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+a{color:var(--acc2)}
+.pts button.go{all:unset;cursor:pointer;color:var(--acc2);font-size:14px;text-decoration:underline}
+.pts button.go:focus-visible{outline:2px solid var(--acc2)}
+ol.steps{margin:0;padding-left:1.4em}ol.steps li{margin:0 0 8px}
+.km{font:900 clamp(30px,4vw,40px)/1 "Zen Kaku Gothic New";white-space:nowrap}
+.km small{font:500 15px "Noto Sans JP";color:var(--mute);margin-left:6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.fact{border-top:4px solid var(--acc);padding-top:10px}
+.fact h3{margin:0 0 4px;font:700 16px/1.45 "Noto Sans JP"}
+.fact p{margin:0;font-size:15px;color:var(--mute)}
+.fact.ok{border-top-color:#3a9a4a}
+.note{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>小石川の「隠れ階段」を地図で確かめる</h1>
+<p class="lede">播磨坂から湯立坂のふもとまでの散策ルートです。OpenStreetMapの道路と階段のデータから描きました。<b>セブン-イレブン 文京小石川播磨坂店（小石川4-22-2）は播磨坂の上の端（春日通り側）</b>にあります。<b>カギ型の階段は小石川5-28のすぐ東</b>に見つかりました。最初にもらった説明とは、場所の対応が食い違っています。</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap grid">
+<section>
+  <div class="mapbox" id="map" aria-label="小石川4丁目から5丁目の散策地図。ドラッグで移動、ホイールやピンチで拡大縮小">
+    <svg id="svg" role="img"><g id="geo"></g><g id="ov"></g></svg>
+    <div class="ctl"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">－</button></div>
+    <div class="attr">地図データ © OpenStreetMap contributors</div>
+  </div>
+  <div class="focus" id="focus">
+    <button data-f="all">全体</button><button data-f="p1">① セブン-イレブン付近</button><button data-f="st">カギ型階段</button><button data-f="ext">簸川神社まで</button>
+  </div>
+  <div class="legend">
+    <span><i></i>おすすめルート（約623m）</span>
+    <span><i class="d"></i>延長：千川通りを渡って簸川神社へ（約324m）</span>
+    <span><i class="sh"></i>今回の階段（OSM登録）</span>
+    <span><i class="s"></i>その他の階段</span>
+  </div>
+</section>
+
+<aside>
+  <h2>地点</h2>
+  <ul class="pts" id="pts"></ul>
+</aside>
+</div></main>
+
+<section class="band" style="background:var(--card);border-block:1px solid var(--line)"><div class="wrap grid">
+  <div>
+    <h2>歩き方（①から階段まで）</h2>
+    <p class="km">約623m<small>徒歩8〜10分（坂あり）</small></p>
+    <ol class="steps">
+      <li><b>①</b>の角（播磨坂の上の端、春日通りの小石川五丁目交差点そば）から、播磨坂の北側の車道へ渡ります。</li>
+      <li>播磨坂を千川通りの方向へ約50m下ります。</li>
+      <li>左（北西）の住宅街の路地に入って約100m進みます。</li>
+      <li>右（北東）へ曲がり、約190m緩やかに下ります。</li>
+      <li>突き当たりを左（北西）へ。斜面の中ほどを通る裏道を約185m歩きます。右手の奥が久堅公園です。</li>
+      <li>右に入ると<b>カギ型の階段</b>です。東へ下り、途中で直角に折れて、また東へ下ります。下り切ると千川通りまで約50mです。</li>
+    </ol>
+  </div>
+  <div>
+    <h2>延長：千川通りを渡る</h2>
+    <p class="km">約324m<small>徒歩4〜5分</small></p>
+    <ol class="steps">
+      <li>階段の下から千川通りへ出て、北西（左）へ進みます。</li>
+      <li>「湯立坂下」バス停のあたりで千川通りを渡ります。</li>
+      <li>正面が<b>簸川神社</b>の石段です。振り返ると、千川通りから西へ上っていく坂が湯立坂です。</li>
+    </ol>
+    <p class="note">①も②も千川通りの南側（小石川側）にあります。2地点のあいだを歩くだけなら、千川通りを渡る必要はありません。</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>最初の説明と実データの比較</h2>
+  <div class="facts">
+    <div class="fact ok"><h3>セブン-イレブン播磨坂店の住所は小石川4-22-2</h3><p>店舗一覧の住所と、説明の番地は一致しています。</p></div>
+    <div class="fact"><h3>店があるのは坂の「下」ではなく「上」</h3><p>4-22-2は播磨坂の上の端（春日通り側）です。千川通り側の下の端からは約430m離れています。</p></div>
+    <div class="fact"><h3>4-22の裏手に階段の登録なし</h3><p>OSMでは、①から半径200m以内に階段が登録されていません。実在するかどうかは現地か航空写真で確かめる必要があります。</p></div>
+    <div class="fact"><h3>カギ型の階段は5-28のそば</h3><p>小石川5-28の東にあり、長さ約34mで途中が直角に折れています。説明では①の特徴とされていたものです。</p></div>
+    <div class="fact"><h3>5-28は湯立坂に面していない</h3><p>湯立坂の坂道から南東へ約190m離れています。「湯立坂を少し上って右」と行くと、反対側（千石・大塚側）に出てしまいます。</p></div>
+    <div class="fact"><h3>「小石川5丁目第二児童遊園」はない</h3><p>文京区の公園一覧で小石川5丁目にあるのは、久堅公園（5-27）と竹早公園（5-9）だけです。</p></div>
+  </div>
+  <p class="note">住所の位置は国土地理院の住所検索、道路と階段はOpenStreetMap（2026年12月取得）によります。距離は地図上の計測値です。OSMはボランティアが作る地図なので、私道や新しい階段が抜けていることがあります。お出かけ前に各地点のストリートビューでご確認ください。住宅地の生活道路なので、静かに歩きましょう。</p>
+</div></section>
+
+<script>
+{
+const LAT0=35.7226,LON0=139.7368;
+const prj=(lat,lon)=>[(lon-LON0)*90400,(LAT0-lat)*111000];
+const PTS=[
+ {id:'p1',b:'1',cls:'',t:'セブン-イレブン 文京小石川播磨坂店',a:'小石川4-22-2',lat:35.715302,lon:139.740219,d:'播磨坂の上の端、春日通りの小石川五丁目交差点のそば。最初の説明では「①カギ型の階段」の目印でした。'},
+ {id:'st',b:'K',cls:'k',t:'カギ型の階段',a:'小石川5-28の東',lat:35.719225,lon:139.74091,d:'長さ約34m。東へ下り、途中で直角に折れて、また東へ下ります。'},
+ {id:'s2',b:'S',cls:'k',t:'短い直線の階段',a:'カギ型階段の南',lat:35.7187,lon:139.741225,d:'坂道と裏道を結ぶ約15mの階段です。'},
+ {id:'p2',b:'2',cls:'',t:'小石川5-28（住所の位置）',a:'小石川5-28',lat:35.718826,lon:139.740829,d:'最初の説明で「②湯立坂の裏階段」とされた番地です。'},
+ {id:'yd',b:'Y',cls:'b',t:'湯立坂下（千川通り）',a:'千川通りのバス停「湯立坂下」付近',lat:35.72076,lon:139.74029,d:'湯立坂は、ここから西の茗荷谷の方向へ上っていきます。'},
+ {id:'hk',b:'H',cls:'b',t:'簸川神社の石段',a:'千石2-10',lat:35.72147,lon:139.74064,d:'湯立坂下から千川通りを渡った正面にあります。'}
+];
+const LBL=[
+ ['春日通り',35.7167,139.7381,'r'],['千川通り',35.7180,139.7438,'r'],['播磨坂',35.7163,139.7421,'r'],['湯立坂',35.7196,139.7383,'r'],
+ ['小石川植物園',35.7198,139.7440,'g'],['久堅公園',35.71834,139.7418,'g'],['簸川神社',35.72215,139.7398,'g']
+];
+const ns='http://www.w3.org/2000/svg';
+const map=document.getElementById('map'),svg=document.getElementById('svg'),geo=document.getElementById('geo'),ov=document.getElementById('ov');
+const pts=document.getElementById('pts');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+pts.innerHTML=PTS.map(p=>`<li><div class="hd"><span class="badge ${p.cls}">${p.b}</span><h3>${esc(p.t)}</h3></div>
+<p>${esc(p.d)}</p><div class="co">${esc(p.a)}・${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div>
+<div class="lk"><button class="go" data-go="${p.id}">地図で見る</button>
+<a href="https://www.google.com/maps?q=${p.lat},${p.lon}">Googleマップ</a>
+<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lon}">ストリートビュー</a>
+<a href="https://maps.gsi.go.jp/#18/${p.lat}/${p.lon}/">地理院地図</a></div></li>`).join('');
+let s=1,tx=0,ty=0,G=null;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
+function build(g){
+ const R=g.roads,w={trunk:16,sec:12,ter:8,res:5,svc:3.2,foot:1.6};
+ const cas=k=>R[k]?`<path d="${R[k]}" fill="none" stroke="var(--case)" stroke-width="${w[k]+2}" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+ const fil=k=>R[k]?`<path d="${R[k]}" fill="none" stroke="${k=='trunk'||k=='sec'?'var(--major)':'var(--road)'}" stroke-width="${w[k]}" stroke-linecap="round" stroke-linejoin="round"${k=='foot'?' stroke-dasharray="3 2"':''}/>`:'';
+ const order=['svc','res','ter','sec','trunk'];
+ geo.innerHTML=`<path d="${g.green}" fill="var(--green)"/>
+ <path d="${g.bld}" fill="var(--bld)"/>
+ ${order.map(cas).join('')}${R.foot?`<path d="${R.foot}" fill="none" stroke="var(--mute)" stroke-opacity=".55" stroke-width="1.1" stroke-dasharray="3 2"/>`:''}${order.map(fil).join('')}
+ <path d="${g.steps}" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-dasharray="0.9 0.9"/>
+ <path d="${g.r2}" fill="none" stroke="var(--acc2)" stroke-width="5" vector-effect="non-scaling-stroke" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="${g.r1}" fill="none" stroke="var(--acc)" stroke-width="6" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>
+ <path d="${g.s1} ${g.s2}" fill="none" stroke="#f2b400" stroke-width="11" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>
+ <path d="${g.s1} ${g.s2}" fill="none" stroke="#1b1d1b" stroke-width="4" vector-effect="non-scaling-stroke" stroke-dasharray="2 2"/>`;
+}
+function draw(){
+ geo.setAttribute('transform',`translate(${tx},${ty}) scale(${s})`);
+ const fs=s>2?15:13;
+ const lab=LBL.map(([t,la,lo,k])=>{const [x,y]=prj(la,lo);return `<text x="${x*s+tx}" y="${y*s+ty}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${k=='g'?'#2f6b2a':'var(--mute)'}" stroke="var(--bg)" stroke-width="4" paint-order="stroke" style="font-family:'Zen Kaku Gothic New',sans-serif">${t}</text>`}).join('');
+ const mk=PTS.map(p=>{const [x,y]=prj(p.lat,p.lon);const X=x*s+tx,Y=y*s+ty;
+  const col=p.cls=='k'?'#f2b400':p.cls=='b'?'var(--acc2)':'var(--acc)',tc=p.cls=='k'?'#1b1d1b':'#fff';
+  return `<g><circle cx="${X}" cy="${Y}" r="13" fill="${col}" stroke="var(--bg)" stroke-width="3"/><text x="${X}" y="${Y+5}" text-anchor="middle" font-size="14" font-weight="700" fill="${tc}">${p.b}</text></g>`}).join('');
+ ov.innerHTML=lab+mk;
+}
+function fit(b,pad=0.9){
+ const W=map.clientWidth,H=map.clientHeight;
+ const [x0,y0]=prj(b[0],b[1]),[x1,y1]=prj(b[2],b[3]);
+ const bw=Math.abs(x1-x0),bh=Math.abs(y1-y0);
+ s=Math.min(W/bw,H/bh)*pad;
+ tx=W/2-(x0+x1)/2*s;ty=H/2-(y0+y1)/2*s;draw();
+}
+const VIEWS={all:[35.7146,139.7390,35.7222,139.7446],p1:[35.7146,139.7393,35.7162,139.7412],st:[35.7183,139.7402,35.7197,139.7418],ext:[35.7186,139.7394,35.7220,139.7424]};
+function go(k){
+ if(VIEWS[k]) return fit(VIEWS[k]);
+ const p=PTS.find(q=>q.id==k);if(!p)return;
+ fit([p.lat-0.0007,p.lon-0.0008,p.lat+0.0007,p.lon+0.0008]);
+ map.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+}
+function zoomAt(f,cx,cy){const ns2=Math.max(0.3,Math.min(40,s*f));f=ns2/s;tx=cx-(cx-tx)*f;ty=cy-(cy-ty)*f;s=ns2;draw();}
+document.getElementById('zin').onclick=()=>zoomAt(1.5,map.clientWidth/2,map.clientHeight/2);
+document.getElementById('zout').onclick=()=>zoomAt(1/1.5,map.clientWidth/2,map.clientHeight/2);
+document.getElementById('focus').addEventListener('click',e=>{const b=e.target.closest('button');if(b)fit(VIEWS[b.dataset.f])});
+pts.addEventListener('click',e=>{const b=e.target.closest('button.go');if(b)go(b.dataset.go)});
+map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ptrs=new Map();let last=null;
+map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;map.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);map.classList.add('drag');last=null});
+map.addEventListener('pointermove',e=>{
+ if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size==1){tx+=e.clientX-prev[0];ty+=e.clientY-prev[1];draw();}
+ else if(ptrs.size==2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=map.getBoundingClientRect();
+  if(last){zoomAt(d/last,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top)}last=d;}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)map.classList.remove('drag');last=null};
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+const ro=new ResizeObserver(()=>{if(G)fit(VIEWS.all)});
+fetch('geo.json').then(r=>r.json()).then(g=>{G=g;build(g);fit(VIEWS.all);ro.observe(map)}).catch(()=>{ov.innerHTML='<text x="20" y="40" font-size="15" fill="currentColor">地図データを読み込めませんでした</text>'});
+}
+</script>
+</body>
+</html>
